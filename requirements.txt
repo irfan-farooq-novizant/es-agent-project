@@ -1,0 +1,4 @@
+agent-framework
+mcp>=1.0.0
+python-dotenv
+openai
