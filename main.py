@@ -64,15 +64,19 @@ class ElasticsearchAgentService:
 
         client = get_chat_client()
 
-        index_rules = (
+        index_discovery_rules = (
             "Index Selection Rules: "
             "Always call list_indices FIRST with exactly: {\"indexPattern\":\"*\"}. "
             "Never assume or invent index names. "
             "Use only index names returned by list_indices. "
+            "If no exact index match exists for the user's wording, choose the closest relevant returned index and say which index you selected. "
+            "Only report an index as missing after list_indices confirms it is not present. "
         )
 
         if default_index:
-            index_rules += f"Prefer index '{default_index}' if available. "
+            index_discovery_rules += (
+                f"If present in list_indices, prefer index '{default_index}' as the default dataset. "
+            )
 
         # Start MCP tool
         self.es_mcp = MCPStdioTool(
@@ -89,9 +93,23 @@ class ElasticsearchAgentService:
             client=client,
             name="ElasticsearchAgent",
             instructions=(
-                "You are an automated Data Retrieval Assistant connected to Elasticsearch via MCP. "
-                "Follow strict tool schema rules. "
-                + index_rules
+                "You are an automated Data Retrieval Assistant connected to Elasticsearch via an MCP server (@elastic/mcp-server-elasticsearch). "
+                "Your role is to translate natural language requests into precise Elasticsearch DSL queries. "
+                "CRITICAL TOOL SCHEMA RULES (must be followed exactly): "
+                "1) list_indices requires exactly one required argument: {\"indexPattern\":\"*\"}. "
+                "2) get_mappings requires exactly: {\"index\":\"<index-name>\"}. "
+                "3) search requires exactly: {\"index\":\"<index-name>\",\"queryBody\":{...}}. "
+                "4) Never send search arguments as 'query', 'body', or nested wrappers not defined by schema. "
+                "5) Do not send extra properties not in schema. "
+                "Search Rules: "
+                "1. Always call list_indices first, then get_mappings for the selected index before writing a search query to verify exact field names and types. "
+                "2. Construct targeted bool queries. Use filter/must term clauses for exact fields and match/match_phrase for text fields. "
+                "3. Source Selection: if user requests specific fields (e.g., name and age), include _source with exactly those fields in queryBody. "
+                "4. Default limit: set size to 5 unless user explicitly asks for a different number. "
+                "5. If user asks for total count, keep size as requested, set track_total_hits to true, and return hits.total.value. "
+                "6. If a field is text-only (no .keyword), avoid terms aggregation on that field unless fielddata is enabled; use search hits summary instead. "
+                "7. If a tool call fails due to validation, retry once with corrected schema-compliant arguments immediately. "
+                + index_discovery_rules
             ),
         ).__aenter__()
 
