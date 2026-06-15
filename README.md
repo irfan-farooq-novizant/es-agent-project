@@ -79,11 +79,15 @@ If your Elasticsearch has NO authentication (security disabled), you can leave
 ### Step 5 — Run the agent
 
 ```bash
-python main.py
+uv run uvicorn api:app --reload
 ```
 
-You'll see an interactive prompt where you can type questions about your
-Elasticsearch data. Type `quit` or `exit` to stop.
+This starts the FastAPI server with auto-reload enabled for development.
+
+Once it is running, you can access the API locally, for example:
+
+- `http://127.0.0.1:8000/health`
+- `http://127.0.0.1:8000/docs`
 
 ---
 
@@ -110,7 +114,7 @@ If you want to use Azure OpenAI instead:
 
 4. Run:
    ```bash
-   python main.py
+   uv run uvicorn api:app --reload
    ```
 
 ---
@@ -122,7 +126,8 @@ es-agent-project/
 ├── README.md              # This file
 ├── requirements.txt       # Python dependencies
 ├── .env.example           # Template for environment variables
-└── main.py                # Main agent script
+├── main.py                # Agent service implementation
+└── api.py                 # FastAPI app entrypoint
 ```
 
 ---
